@@ -1,0 +1,162 @@
+ARiYAN - Backend setup (Render)
+==============================
+
+এই আপডেটে যোগ হয়েছে:
+- Email registration/login API (password hashed with scrypt)
+- Customer profile and wallet balance API
+- Manual bKash/Nagad wallet deposit request with Transaction ID (approved amount credits Wallet)
+- Separate Instant Pay order-payment request: admin approval creates the order directly and never credits Wallet
+- Admin-editable bKash/Nagad receiving numbers, payment logos, Wallet/Instant checkout artwork, Add Money banner, Facebook/YouTube links and How-to video URL
+- Admin-only deposit approval/rejection; balance is credited only after approval
+- Wallet-funded order API; server verifies package and price against website configuration
+- Customer order/transaction history API
+- Admin-only user/deposit/order list and order status/refund API
+
+Render Environment Variables:
+- FFX-PASS = আপনার শক্তিশালী Admin password (আগের Admin Panel-এর জন্যও)
+- BKASH_NUMBER = আপনার bKash receive number (ঐচ্ছিক; customer payment info endpoint-এ দেখায়)
+- NAGAD_NUMBER = আপনার Nagad receive number (ঐচ্ছিক)
+- DATA_DIR = Render Persistent Disk mount path, যেমন /var/data
+- GOOGLE_CLIENT_ID = Google Cloud Console OAuth 2.0 Web Client ID
+- GOOGLE_CLIENT_SECRET = একই OAuth Web Client-এর Client Secret (নতুন Redirect login flow-এর জন্য আবশ্যক)
+- GOOGLE_REDIRECT_URI = https://আপনার-Render-ডোমেইন/auth/google/callback (Google Cloud Console-এ Authorized redirect URI-তে হুবহু যোগ করতে হবে; সেট না করলে সার্ভার current host থেকে তৈরি করবে)
+- RESEND_API_KEY = Resend Dashboard থেকে তৈরি করা API Key (Password Recovery OTP email পাঠাতে আবশ্যক)
+- RESET_EMAIL_FROM = Resend-এ verify করা sender address, যেমন AURA ARiYAN X <no-reply@আপনার-verified-domain.com>
+
+
+IMPORTANT - Render storage:
+Render instance-এর local filesystem deploy/restart-এ হারিয়ে যেতে পারে। Render Dashboard-এ Persistent Disk যোগ করে Mount Path `/var/data` দিন এবং `DATA_DIR=/var/data` সেট করুন। এই Persistent Disk না থাকলে customer database হারাতে পারে। Scale to multiple instances করলে JSON-file storage ব্যবহার করবেন না; managed database দরকার।
+
+Password Recovery OTP (নতুন):
+- POST /api/auth/password/otp/request {email} — ৬ সংখ্যার OTP ইমেইল করে; OTP ৬০ সেকেন্ড কার্যকর। একই email-এ ৬০ সেকেন্ডের আগে resend করা যাবে না।
+- POST /api/auth/password/otp/verify {email,code} — সর্বোচ্চ ৩ বার ভুল OTP দেওয়া যাবে; সফল হলে স্বল্পমেয়াদি resetToken ফেরত দেয়।
+- POST /api/auth/password/reset {email,resetToken,password} — যাচাইকৃত OTP-এর resetToken দিয়ে নতুন password সেট করে।
+- Resend Dashboard-এ sender domain verify করে Render Environment-এ RESEND_API_KEY ও RESET_EMAIL_FROM সেট করুন। API key কখনো frontend/GitHub public code-এ রাখবেন না। সেটিংস না থাকলে OTP email পাঠানো যাবে না।
+- OTP ও reset session server memory-তে থাকে; তাই একটি Render instance ব্যবহার করুন এবং deploy/restart হলে চলমান recovery session নতুন করে শুরু করতে হবে।
+
+API endpoints:
+POST /api/auth/register {name,email,password}
+POST /api/auth/login {email,password}
+GET  /api/customer/me                 Authorization: Bearer <customer token>
+GET  /api/customer/orders             Authorization: Bearer <customer token>
+GET  /api/customer/transactions       Authorization: Bearer <customer token>
+POST /api/customer/deposits {amount,method:"bKash"|"Nagad",trxId}
+POST /api/customer/orders {product:<key>,packageName,price,playerId,server} (Wallet Pay)
+POST /api/customer/order-payments {product,packageName,price,playerId,server,method,trxId} (Instant Pay; direct order after admin approval)
+GET  /api/payment-info
+
+Admin endpoints (use existing Admin Panel token):
+GET  /api/admin/users
+GET  /api/admin/deposits
+GET  /api/admin/orders
+GET  /api/admin/order-payments
+POST /api/admin/payment-settings {settings:{bkashNumber,nagadNumber,walletLogoUrl,instantLogoUrl,bkashLogoUrl,nagadLogoUrl,addMoneyBannerUrl,facebookUrl,youtubeUrl,howToVideoUrl}}
+POST /api/admin/deposit-action {id,action:"approve"|"reject"}
+POST /api/admin/order-action {id,action:"processing"|"delivered"|"rejected"}
+
+গ্রাহক পেমেন্ট জমা দেওয়ার সময় শুধু bKash/Nagad মাধ্যম, টাকার পরিমাণ এবং Transaction ID দেবেন। স্ক্রিনশট আপলোডের কোনো ফিল্ড নেই। Admin নিজের bKash/Nagad অ্যাকাউন্টে টাকা ও TrxID মিলিয়ে তারপর Approve করবেন।
+
+Manual payment safety:
+Never approve a deposit based only on a screenshot. Verify the actual incoming payment and amount in your bKash/Nagad account before approving. Transaction IDs are checked for duplicates per payment method.
+
+NOTE:
+এই আপডেটে backend API যুক্ত ও smoke-tested হয়েছে। বর্তমান FFX.html-এর পুরনো hard-coded isLoggedIn=false এবং product purchase UI-গুলো এখনো নতুন API-তে সম্পূর্ণভাবে সংযুক্ত করা হয়নি। তাই ZIP deploy করলেই পুরো customer-facing login/deposit/order UI স্বয়ংক্রিয়ভাবে চালু হয়েছে ধরে নেবেন না। পরের ধাপে ওই UI এবং Admin Panel-এর Orders/Deposits screens সংযুক্ত করতে হবে।
+
+Frontend connection added:
+- customer.js connects the existing site account/login, Add Money, Wallet and product purchase buttons to the APIs.
+- Admin Panel now has an Orders & Payments section for deposits, orders and customer list.
+- Wallet Pay orders debit the Wallet balance. Instant Pay order requests are submitted separately for bKash/Nagad manual review; approval creates the order directly without crediting Wallet. Add Money deposits remain a separate Wallet top-up flow.
+- My Codes remains a placeholder because no redeem-code feature existed in the original project.
+
+Before deploying:
+1. Back up any existing Render persistent data and current environment settings. Do not delete the existing disk or data folder.
+2. Keep the existing FFX-PASS value unchanged; it protects the existing Admin Panel.
+3. Add a Render Persistent Disk (mount path /var/data) and set DATA_DIR=/var/data. If the existing site already has a data folder, migrate/copy it to the disk before switching DATA_DIR, otherwise the old site customizations may not appear.
+4. Set bKash/Nagad receiving numbers in Admin Panel → Site Editor → Add Money / Payment Settings (or use BKASH_NUMBER and NAGAD_NUMBER as fallback environment variables). Set payment logos, social URLs and the How-to video URL there too. Do not put private API keys in frontend files.
+5. Deploy one instance only when using the JSON customer database. For multi-instance production use a managed database.
+6. Test a small deposit first. Admin must verify the actual incoming payment in the bKash/Nagad account before approval.
+
+
+Google Login চালু করার ধাপ:
+1. https://console.cloud.google.com/ খুলে একটি Google Cloud Project তৈরি করুন।
+2. Google Auth Platform / OAuth consent screen-এ App name, support email এবং প্রয়োজনীয় তথ্য দিন।
+3. Audience/Publishing status সেট করুন; Testing mode হলে যেসব Google account দিয়ে পরীক্ষা করবেন সেগুলো Test users-এ যোগ করুন।
+4. Clients থেকে OAuth Client তৈরি করুন: Application type = Web application।
+5. Authorized JavaScript origins-এ আপনার Render সাইটের মূল HTTPS origin দিন, যেমন https://আপনার-সাইট.onrender.com (কোনো path দেবেন না)।
+6. তৈরি হওয়া Client ID Render Environment-এ GOOGLE_CLIENT_ID নামে বসান। Client Secret এই কোডে লাগবে না; frontend-এ দেবেন না।
+7. Render-এ Save করে নতুন Deploy দিন। Google দিয়ে একই verified email ব্যবহার করলে আগের account-এর wallet ও order history অক্ষত থাকবে।
+
+নিরাপত্তা:
+- Google ID token সার্ভারে Google-এর tokeninfo endpoint দিয়ে যাচাই করা হয়।
+- Google Client ID অবশ্যই আপনার নিজের OAuth Web Client ID হতে হবে।
+- কোড প্রস্তুত; Render-এ GOOGLE_CLIENT_ID না বসানো পর্যন্ত Google Login চালু হবে না।
+
+
+নতুন ARiYAN Delivery Management প্রস্তুতি:
+- নতুন Order-এ deliveryMethod='unassigned' থাকবে।
+- Admin Orders & Payments থেকে চলমান Order-কে Manual Delivery হিসেবে নির্বাচন করতে পারবেন।
+- API delivery ইচ্ছাকৃতভাবে চালু করা হয়নি; Supplier-এর প্রকৃত API Documentation, অনুমোদিত API credentials, product mapping, status codes এবং refund rules না জেনে live order পাঠানো নিরাপদ নয়।
+- Admin-only GET /api/admin/suppliers endpoint SUPPLIER_1_NAME ... SUPPLIER_5_NAME এবং সংশ্লিষ্ট SUPPLIER_n_API_KEY আছে কি না দেখায়; কোনো secret ফেরত দেয় না।
+- ভবিষ্যতে Render Environment Variables-এ SUPPLIER_1_NAME, SUPPLIER_1_API_KEY; দ্বিতীয় Supplier-এর জন্য SUPPLIER_2_NAME, SUPPLIER_2_API_KEY ইত্যাদি রাখা যাবে। API URL/auth format supplier documentation অনুযায়ী নির্ধারণ করতে হবে।
+- API timeout বা uncertain response হলে স্বয়ংক্রিয় refund করবেন না; supplier order status যাচাই করে তারপর admin action নিতে হবে।
+- Deploy-এর আগে customers.json এবং বর্তমান Render Environment Variables-এর backup নিন। পুরোনো FFX-PASS, BKASH_NUMBER, NAGAD_NUMBER ও DATA_DIR অপরিবর্তিত রাখুন।
+
+
+সোশ্যাল লিংক বাটনের নতুন ক্রম: ১) WhatsApp ২) Telegram ৩) Join Group ৪) YouTube। Deploy করার পর Admin Panel থেকে চারটি লিংক আবার যাচাই/সেভ করুন, যাতে আগের সংরক্ষিত লিংক ভুল বাটনে না যায়।
+
+Rank Journey visual update:
+- Added eight rank emblem image assets under rank-icons/ (Bronze, Silver, Gold, Platinum, Diamond, Heroic, Master, Grand Master).
+- The Rank Journey now displays the emblem artwork instead of emoji; current-rank badge and member badge use the Bronze crest by default and switch with eligible spend.
+- Bottom My Account navigation opens the My Account page directly. Header profile opens the account sidebar; the sidebar Login/Logout control follows the active session.
+- Google profile image is displayed in the account page, sidebar, and header when Google sign-in returns a picture URL.
+
+
+ARIYANTOPUP payment screen update:
+- Add Money modal now displays the blue ARIYANTOPUP banner and selectable bKash/Nagad methods only.
+- The visual method selector uses a check mark for the selected method; unsupported Recharge/Cash Out actions are shown as inactive.
+- Deposit remains manual: customer submits amount + Transaction ID; Admin must verify actual incoming payment before approval.
+- The generated banner asset is ariyantopup-banner.png. No Binance Pay or Rocket option is included.
+
+
+Dynamic Category & Product System (added)
+-----------------------------------------
+- Admin Panel → Site Editor-এর Dynamic Category Management অংশ থেকে আলাদা ক্যাটাগরি যোগ/সম্পাদনা/মুছতে পারবেন।
+- ক্যাটাগরির Up/Down দিয়ে হোমপেজে ক্রম পরিবর্তন হবে; ক্যাটাগরির প্রোডাক্ট একই ক্যাটাগরির সঙ্গেই থাকবে।
+- প্রতিটি ক্যাটাগরিতে নতুন custom product, image URL, Player ID server এবং ১-৪০টি package/price যোগ করা যাবে।
+- Save All Changes করলে config storage-এ categories ও customProducts সংরক্ষিত হবে।
+- হোমপেজে শুধু enabled ক্যাটাগরি/প্রোডাক্ট দেখাবে যেগুলোর ক্যাটাগরি আছে।
+- Custom product-এর Wallet Pay ও Instant Pay আগের customer order API এবং payment modal ব্যবহার করে; server-side package/price validation চালু।
+- Existing FREE FIRE TOPUP এবং পুরোনো product keys অপরিবর্তিত।
+- Product image/category icon URL ব্যবহার করলে পূর্ণ HTTPS URL বা সাইটে থাকা public image path দিন।
+
+
+Deploy reminder for Dynamic Category System
+-------------------------------------------
+এই ফিচারটি বর্তমান Site Editor config storage-এ categories/customProducts রাখে। GitHub config storage ব্যবহার করলে আগের FFX-G/FFX-REPO/FFX-BRANCH সেটিংস অপরিবর্তিত রাখুন। Local storage ব্যবহার করলে Render Persistent Disk-এর DATA_DIR আগের মতো সেট রাখুন। Customer account/order database-এর Supabase configuration এই category feature পরিবর্তন করে না।
+
+
+ARIYANTOPUP SMS Reader Integration (added)
+------------------------------------------
+- POST /api/device/payment-sms accepts only parsed bKash/Nagad method, amount, Transaction ID and SMS timestamp. It does NOT accept/store the full SMS body.
+- Device endpoint requires Authorization: Bearer <SMS_READER_DEVICE_TOKEN>. Set a long random token in Render Environment; do not put it in GitHub. Enter the same token manually in the private Android app Settings.
+- Admin Panel → Orders & Payments → SMS Reader shows detected metadata. It is NOT proof of payment and does not approve deposits or orders. Admin must check the actual bKash/Nagad account and match the correct pending customer request before approval.
+- Duplicate SMS TrxIDs are rejected. Events are limited to the latest 500.
+- Only install the app on a phone/account you own or are authorized to manage. SMS permission is sensitive; app transmits only parsed payment metadata when sync is enabled, never OTP/PIN or message body.
+
+SMS Reader Diagnostic API (নতুন)
+---------------------------------
+- GET /api/device/health : Bearer SMS_READER_DEVICE_TOKEN যাচাই করে সার্ভিসের অবস্থা জানায়।
+- POST /api/device/test {testId:"TEST-..."} : ডেমো টেস্ট রিকোয়েস্ট গ্রহণ করে।
+- এই দুইটি API কোনো SMS event, deposit, order বা wallet balance পরিবর্তন করে না।
+- Render-এ SMS_READER_DEVICE_TOKEN অবশ্যই সেট থাকতে হবে। Android অ্যাপের Device Token-এর সঙ্গে হুবহু মিলতে হবে।
+- Deploy করার আগে বর্তমান Environment Variables ও Persistent Disk-এর backup রাখুন।
+
+SMS Reader Demo Test Mode (নতুন)
+--------------------------------
+- Android SMS Reader প্রথমবার চালু হলে History-তে ৬টি স্থির Demo SMS দেখা যাবে: ৩টি bKash এবং ৩টি Nagad নমুনা TrxID। এগুলো বাস্তব লেনদেন নয়।
+- Website HTTPS URL ও SMS_READER_DEVICE_TOKEN সেভ করার পর Android অ্যাপে “৬টি Demo SMS সার্ভারে Sync করুন” চাপুন। সার্ভার fixed TEST-BKASH-01..03 এবং TEST-NAGAD-01..03 ID ছাড়া অন্য Demo ID গ্রহণ করবে না।
+- Website customer checkout-এ প্যাকেজ অর্ডারের পেমেন্ট পাতায় “Demo Test Mode” চালু করে SMS Reader History থেকে একটি নমুনা TrxID দিন। Customer login বাধ্যতামূলক।
+- সঠিক Demo ID ও Method হলে নির্বাচিত সক্রিয় Product/Package যাচাই করে Order স্বয়ংক্রিয়ভাবে Completed হবে। যেকোনো সক্রিয় Package পরীক্ষা করা যাবে।
+- এই Order-এ testOnly=true, paymentStatus=test_approved ও deliveryMethod=test থাকবে। কোনো বাস্তব Wallet credit/debit হবে না, কোনো bKash/Nagad পেমেন্ট যাচাই হবে না এবং কোনো Supplier/Game Top-up পাঠানো হবে না।
+- Demo Test Mode বন্ধ থাকলে আগের Live payment flow অপরিবর্তিত থাকবে। Live payment approval-এর নিয়মে কোনো পরিবর্তন করা হয়নি।
+- Demo SMS-গুলো কেবল Test Mode-এর জন্য; এগুলো কখনো আসল Deposit বা Live Order approve করতে পারবে না।
