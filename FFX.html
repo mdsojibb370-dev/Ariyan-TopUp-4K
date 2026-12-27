@@ -2558,9 +2558,12 @@ setInterval(fetchFreshAccountConfig, 15000);
   var animDuration = 520; // 0.52s silky smooth transition
   var animEase = 'cubic-bezier(0.25, 1, 0.5, 1)'; // Smooth natural deceleration (zero lag)
 
-  var slideWidth = hero.offsetWidth || hero.getBoundingClientRect().width || 1;
+  // Measure the track's actual rendered width, not hero.offsetWidth.
+  // hero.offsetWidth includes the outer border (and rounds fractional pixels),
+  // which can make the final slide visibly nudge when it settles.
+  var slideWidth = track.getBoundingClientRect().width || hero.clientWidth || 1;
   function updateSlideWidth() {
-    slideWidth = hero.offsetWidth || hero.getBoundingClientRect().width || 1;
+    slideWidth = track.getBoundingClientRect().width || hero.clientWidth || 1;
   }
 
   function setPosition(index, animated) {
