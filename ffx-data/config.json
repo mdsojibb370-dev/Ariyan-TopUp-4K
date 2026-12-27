@@ -6,7 +6,28 @@
     "banner-1798364620620-370.jpg",
     "banner-1798364101156-6901.jpg"
   ],
-  "quick": null,
+  "quick": [
+    {
+      "label": "WhatsApp",
+      "url": "https://wa.me/01327414272"
+    },
+    {
+      "label": "Telegram",
+      "url": ""
+    },
+    {
+      "label": "Join Group",
+      "url": ""
+    },
+    {
+      "label": "YouTube",
+      "url": ""
+    },
+    {
+      "label": "Email",
+      "url": ""
+    }
+  ],
   "images": {
     "pop": "img-pop-1798364946861.png",
     "in": "img-in-1798366625457.png",
