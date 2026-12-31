@@ -29,15 +29,40 @@
     }
   ],
   "images": {
-    "pop": "img-pop-1798364946861.png",
-    "in": "img-in-1798366625457.png",
     "uid": "img-uid-1798366830432.png",
-    "lu": "img-lu-1798368800313.png",
-    "wl": "img-wl-1798369092388.png",
     "wm": "img-wm-1798369226661.png",
-    "uc": "img-uc-1798369745977.png"
+    "wl": "img-wl-1798369092388.png",
+    "lu": "img-lu-1798368800313.png",
+    "in": "img-in-1798366625457.png",
+    "uc": "img-uc-1798369745977.png",
+    "pop": "img-pop-1798364946861.png"
   },
-  "prod": null,
+  "prod": {
+    "wl": {
+      "packages": [
+        {
+          "label": "1X Weekly Lite",
+          "name": "1X Weekly Lite",
+          "price": 52
+        },
+        {
+          "label": "2X Weekly Lite",
+          "name": "2X Weekly Lite",
+          "price": 80
+        },
+        {
+          "label": "3X Weekly Lite",
+          "name": "3X Weekly Lite",
+          "price": 120
+        },
+        {
+          "label": "5X Weekly Lite",
+          "name": "5X Weekly Lite",
+          "price": 200
+        }
+      ]
+    }
+  },
   "texts": null,
   "accountSupport": null,
   "paymentSettings": null,
